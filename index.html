@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CTSQ — Execution Plan & Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,600;1,9..144,300&family=Epilogue:wght@300;400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0d0f0e;--bg2:#141614;--surface:#1a1d1a;--surface2:#202420;--border:#2a2e2a;--border2:#353a35;--text:#e2e8e2;--muted:#7a8a7a;--faint:#3a423a;--accent:#f2c84b;--b1:#e8341a;--b2:#5a9fd4;--b3:#7ecb7e;--b4:#f2c84b;--b5:#9b7ec8;--ph1:#7ecb7e;--ph2:#5a9fd4;--ph3:#f2c84b;--g1:#e8341a;--g2:#f2c84b;--g3:#5a9fd4;--g4:#9b7ec8;--g5:#7ecb7e;--g6:#f07a30;}
+*{margin:0;padding:0;box-sizing:border-box;}html{scroll-behavior:smooth;}
+body{background:var(--bg);color:var(--text);font-family:'Epilogue',sans-serif;font-weight:300;line-height:1.6;min-height:100vh;}
+header{background:var(--bg2);border-bottom:1px solid var(--border);padding:0 40px;position:sticky;top:0;z-index:200;display:flex;align-items:stretch;justify-content:space-between;}
+.header-brand{display:flex;flex-direction:column;justify-content:center;padding:14px 0;}
+.header-brand h1{font-family:'Fraunces',serif;font-size:16px;font-weight:600;color:var(--text);letter-spacing:0.01em;}
+.header-brand p{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:0.1em;text-transform:uppercase;margin-top:2px;}
+.header-tabs{display:flex;}
+.htab{padding:0 16px;background:none;border:none;border-bottom:2px solid transparent;color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.1em;text-transform:uppercase;cursor:pointer;transition:all 0.18s;height:100%;display:flex;align-items:center;}
+.htab:hover{color:var(--text);border-bottom-color:var(--border2);}
+.htab.active{color:var(--accent);border-bottom-color:var(--accent);}
+.panel{display:none;padding:40px;animation:fadeIn 0.25s ease;}
+.panel.active{display:block;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.page-title{font-family:'Fraunces',serif;font-size:38px;font-weight:300;color:var(--text);line-height:1.1;margin-bottom:6px;}
+.page-title em{font-style:italic;color:var(--accent);}
+.page-sub{font-size:13px;color:var(--muted);margin-bottom:36px;}
+.section-title{font-family:'Fraunces',serif;font-size:20px;font-weight:300;color:var(--text);margin:40px 0 16px;padding-bottom:12px;border-bottom:1px solid var(--border);display:flex;align-items:baseline;gap:12px;}
+.section-title span{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:0.08em;text-transform:uppercase;}
+
+/* GANTT */
+.gantt-legend{display:flex;gap:20px;flex-wrap:wrap;margin-bottom:20px;}
+.gl-item{display:flex;align-items:center;gap:8px;font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);}
+.gl-dot{width:10px;height:10px;border-radius:2px;flex-shrink:0;}
+.gantt-wrap{overflow-x:auto;}
+.gantt-inner{min-width:1400px;}
+.N{grid-template-columns:repeat(18,1fr);}
+.gantt-phase-row{display:grid;grid-template-columns:220px 1fr;margin-bottom:4px;}
+.gantt-phase-bar{display:grid;grid-template-columns:repeat(18,1fr);gap:2px;}
+.gpb{height:20px;display:flex;align-items:center;padding:0 8px;font-family:'JetBrains Mono',monospace;font-size:8px;letter-spacing:0.06em;text-transform:uppercase;font-weight:500;}
+.gpb-pre{background:rgba(126,203,126,0.12);color:var(--ph1);}
+.gpb-ep1{background:rgba(90,159,212,0.12);color:var(--ph2);}
+.gpb-ep2{background:rgba(242,200,75,0.12);color:var(--ph3);}
+.gantt-header{display:grid;grid-template-columns:220px 1fr;margin-bottom:2px;}
+.gantt-header-label{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted);padding:8px 12px 8px 0;text-align:right;letter-spacing:0.08em;text-transform:uppercase;}
+.gantt-week-labels{display:grid;grid-template-columns:repeat(18,1fr);}
+.gwl{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--faint);text-align:center;padding:4px 2px;}
+.gantt-row{display:grid;grid-template-columns:220px 1fr;margin-bottom:2px;}
+.grow-label{font-size:11px;color:var(--muted);padding:0 12px 0 0;display:flex;align-items:center;justify-content:flex-end;text-align:right;line-height:1.3;}
+.grow-bars{display:grid;grid-template-columns:repeat(18,1fr);gap:2px;}
+.gcell{height:28px;border-radius:1px;}
+.gcell.empty{background:var(--surface);}
+.gcell.gr{background:rgba(232,52,26,0.18);border-left:2px solid var(--b1);}
+.gcell.ge{background:rgba(90,159,212,0.15);border-left:2px solid var(--b2);}
+.gcell.gp{background:rgba(126,203,126,0.15);border-left:2px solid var(--b3);}
+.gcell.ga{background:rgba(242,200,75,0.15);border-left:2px solid var(--b4);}
+.gcell.gv{background:rgba(155,126,200,0.15);border-left:2px solid var(--b5);}
+.gcell.gs{background:rgba(126,203,126,0.06);border-left:2px solid var(--faint);}
+.gantt-section{display:grid;grid-template-columns:220px 1fr;margin:10px 0 4px;}
+.gantt-section-label{font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--accent);text-align:right;padding-right:12px;letter-spacing:0.12em;text-transform:uppercase;display:flex;align-items:center;justify-content:flex-end;}
+.gantt-section-line{border-top:1px solid var(--border2);margin-top:10px;}
+.milestone-markers{display:grid;grid-template-columns:repeat(18,1fr);}
+.mmark{display:flex;flex-direction:column;align-items:center;font-family:'JetBrains Mono',monospace;font-size:7px;color:var(--accent);gap:2px;text-align:center;}
+.mmark .mdot{width:8px;height:8px;background:var(--accent);border-radius:50%;}
+.mmark.empty{visibility:hidden;}
+
+/* WEEKLY */
+.week-filter{display:flex;gap:6px;margin-bottom:28px;flex-wrap:wrap;}
+.wf-btn{padding:5px 14px;background:none;border:1px solid var(--border);color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:10px;cursor:pointer;letter-spacing:0.06em;transition:all 0.15s;}
+.wf-btn:hover{border-color:var(--accent);color:var(--accent);}
+.wf-btn.active{background:var(--accent);border-color:var(--accent);color:var(--bg);}
+.week-cards{display:flex;flex-direction:column;gap:12px;}
+.week-card{background:var(--surface);border:1px solid var(--border);overflow:hidden;}
+.week-card:hover{border-color:var(--border2);}
+.wc-header{display:grid;grid-template-columns:80px 1fr auto;align-items:center;padding:14px 20px;cursor:pointer;gap:16px;background:var(--surface2);}
+.wc-num{font-family:'Fraunces',serif;font-size:28px;font-weight:300;color:var(--faint);line-height:1;}
+.wc-num span{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted);display:block;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:4px;}
+.wc-info{display:flex;flex-direction:column;gap:6px;}
+.wc-title{font-size:14px;font-weight:500;color:var(--text);}
+.wc-tags{display:flex;gap:6px;flex-wrap:wrap;}
+.wc-tag{font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.06em;padding:2px 8px;border-radius:1px;}
+.wc-tag.b1{background:rgba(232,52,26,0.15);color:var(--b1);}
+.wc-tag.b2{background:rgba(90,159,212,0.12);color:var(--b2);}
+.wc-tag.b3{background:rgba(126,203,126,0.12);color:var(--b3);}
+.wc-tag.b4{background:rgba(242,200,75,0.12);color:var(--b4);}
+.wc-tag.b5{background:rgba(155,126,200,0.12);color:var(--b5);}
+.wc-tag.setup{background:rgba(126,203,126,0.06);color:var(--muted);}
+.wc-chevron{color:var(--muted);font-size:12px;transition:transform 0.2s;}
+.week-card.open .wc-chevron{transform:rotate(180deg);}
+.wc-body{display:none;padding:20px;border-top:1px solid var(--border);}
+.week-card.open .wc-body{display:block;}
+.wc-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.wc-col-label{font-family:'JetBrains Mono',monospace;font-size:9px;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);margin-bottom:10px;}
+.wc-task{display:flex;gap:10px;align-items:flex-start;margin-bottom:10px;font-size:13px;color:var(--text);line-height:1.5;}
+.wc-task-dot{width:6px;height:6px;border-radius:50%;margin-top:6px;flex-shrink:0;}
+.wc-task-dot.b1{background:var(--b1);}
+.wc-task-dot.b2{background:var(--b2);}
+.wc-task-dot.b3{background:var(--b3);}
+.wc-task-dot.b4{background:var(--b4);}
+.wc-task-dot.b5{background:var(--b5);}
+.wc-task-dot.setup{background:var(--muted);}
+.wc-kpi-row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;}
+.wc-kpi{padding:8px 14px;background:var(--bg2);border:1px solid var(--border);font-family:'JetBrains Mono',monospace;font-size:10px;}
+.wc-kpi-val{color:var(--accent);font-size:16px;display:block;margin-bottom:2px;}
+.wc-kpi-label{color:var(--muted);}
+.wc-gate{margin-top:14px;padding:12px 16px;background:var(--bg2);border:1px solid var(--accent);font-size:12px;color:var(--muted);line-height:1.6;}
+.wc-gate strong{color:var(--accent);display:block;margin-bottom:4px;font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.1em;text-transform:uppercase;}
+
+/* PHASE 1 GUEST CARDS */
+.s1-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:40px;}
+.guest-card{background:var(--surface);border:1px solid var(--border);overflow:hidden;}
+.guest-card-head{padding:18px 20px 14px;border-bottom:1px solid var(--border);}
+.gc-ep{font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;}
+.gc-name{font-family:'Fraunces',serif;font-size:20px;font-weight:300;color:var(--text);line-height:1.2;margin-bottom:4px;}
+.gc-company{font-size:12px;color:var(--muted);margin-bottom:10px;}
+.gc-badges{display:flex;gap:6px;flex-wrap:wrap;}
+.gc-badge{font-family:'JetBrains Mono',monospace;font-size:8px;letter-spacing:0.06em;padding:2px 8px;border-radius:1px;text-transform:uppercase;}
+.guest-card-body{padding:16px 20px;}
+.topic-item{padding:10px 0;border-bottom:1px solid var(--border);}
+.topic-item:last-child{border-bottom:none;}
+.topic-num{font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:0.1em;margin-bottom:4px;}
+.topic-title{font-size:12px;color:var(--text);line-height:1.4;margin-bottom:4px;}
+.topic-desc{font-size:11px;color:var(--muted);line-height:1.5;}
+
+/* TRACKER */
+.tracker-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--border);border:1px solid var(--border);margin-bottom:32px;}
+.ts-cell{background:var(--surface);padding:16px 20px;}
+.ts-val{font-family:'Fraunces',serif;font-size:32px;font-weight:300;color:var(--accent);}
+.ts-label{font-family:'JetBrains Mono',monospace;font-size:9px;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);margin-top:2px;}
+.tracker-filter{display:flex;gap:6px;margin-bottom:20px;flex-wrap:wrap;}
+.tf-btn{padding:4px 12px;background:none;border:1px solid var(--border);color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:9px;cursor:pointer;letter-spacing:0.06em;transition:all 0.15s;text-transform:uppercase;}
+.tf-btn:hover{border-color:var(--border2);color:var(--text);}
+.tf-btn.active{background:var(--surface2);border-color:var(--border2);color:var(--text);}
+.tracker-table-wrap{overflow-x:auto;}
+table.tracker-table{width:100%;border-collapse:collapse;min-width:800px;}
+.tracker-table th{text-align:left;padding:8px 14px;font-family:'JetBrains Mono',monospace;font-size:9px;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);background:var(--surface2);border-bottom:1px solid var(--border);white-space:nowrap;}
+.tracker-table td{padding:10px 14px;border-bottom:1px solid var(--border);vertical-align:middle;background:var(--surface);font-size:12px;line-height:1.5;}
+.tracker-table tr:hover td{background:var(--surface2);}
+.content-cell{color:var(--text);max-width:380px;}
+.metric-cell{color:var(--muted);font-size:11px;max-width:200px;}
+.bucket-badge{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle;}
+.bb1{background:var(--b1);}.bb2{background:var(--b2);}.bb3{background:var(--b3);}.bb4{background:var(--b4);}.bb5{background:var(--b5);}.bbs{background:var(--muted);}
+.status-pill{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.08em;text-transform:uppercase;padding:3px 10px;cursor:pointer;transition:all 0.15s;white-space:nowrap;border-radius:1px;user-select:none;}
+.s-todo{background:var(--surface2);color:var(--muted);border:1px solid var(--border);}
+.s-doing{background:rgba(90,159,212,0.15);color:var(--b2);border:1px solid var(--b2);}
+.s-done{background:rgba(126,203,126,0.12);color:var(--b3);border:1px solid var(--b3);}
+.s-skip{background:rgba(58,66,58,0.3);color:var(--faint);border:1px solid var(--faint);text-decoration:line-through;}
+
+/* METRICS */
+.metrics-defs{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:40px;}
+.metric-def-card{background:var(--surface);border:1px solid var(--border);padding:18px 20px;}
+.metric-def-name{font-family:'JetBrains Mono',monospace;font-size:10px;text-transform:uppercase;letter-spacing:0.1em;color:var(--accent);margin-bottom:6px;}
+.metric-def-desc{font-size:12px;color:var(--muted);line-height:1.6;margin-bottom:8px;}
+.metric-def-bench{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--b3);background:rgba(126,203,126,0.08);padding:4px 10px;display:inline-block;}
+.metrics-table-wrap{overflow-x:auto;margin-top:32px;}
+table.metrics-table{width:100%;border-collapse:collapse;min-width:1100px;}
+.metrics-table th{text-align:center;padding:8px 10px;font-family:'JetBrains Mono',monospace;font-size:9px;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);background:var(--surface2);border-bottom:1px solid var(--border);white-space:nowrap;}
+.metrics-table th.left-th{text-align:left;}
+.metrics-table td{padding:10px 10px;border-bottom:1px solid var(--border);background:var(--surface);font-size:11px;text-align:center;color:var(--muted);}
+.metrics-table td.ep-cell{text-align:left;color:var(--text);font-size:12px;white-space:nowrap;padding-left:14px;}
+.metrics-table tr:hover td{background:var(--surface2);}
+.metrics-table input.m-input{background:transparent;border:1px solid var(--border);color:var(--text);padding:3px 8px;font-family:'JetBrains Mono',monospace;font-size:11px;width:80px;text-align:center;}
+.metrics-table input.m-input:focus{outline:none;border-color:var(--accent);}
+.epnum{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted);display:block;}
+.benchmark-row td{background:rgba(242,200,75,0.04);font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--accent);border-top:1px solid var(--border2);}
+.benchmark-row td.ep-cell{text-align:left;color:var(--accent);}
+.row7d td{background:rgba(0,0,0,0.15);}
+.row7d td.ep-cell{font-size:10px;color:var(--muted);padding-left:24px;}
+</style>
+</head>
+<body>
+<header>
+  <div class="header-brand">
+    <h1>CTSQ — Challenge The Status Quo</h1>
+    <p>Turbostart Podcast · Execution Plan & Tracker · Season 1</p>
+  </div>
+  <div class="header-tabs">
+    <button class="htab active" onclick="showPanel('gantt',this)">Timeline</button>
+    <button class="htab" onclick="showPanel('s1',this)">Phase 1</button>
+    <button class="htab" onclick="showPanel('weeks',this)">Weekly Plan</button>
+    <button class="htab" onclick="showPanel('tracker',this)">Tracker</button>
+    <button class="htab" onclick="showPanel('metrics',this)">Metrics</button>
+  </div>
+</header>
+<!-- ══ TIMELINE ══ -->
+<div class="panel active" id="gantt">
+<div class="page-title">Execution <em>Timeline</em></div>
+<div class="page-sub">W1 outreach, W2–W3 shoot (all 6 eps), W4–W5 post-prod, end of W5 trailer live, W6 Ep 1, then fortnightly through W16. Phase 2 shoot blocks, post-production, and outreach all run in parallel — mapped fully below.</div>
+<div class="gantt-legend">
+  <div class="gl-item"><div class="gl-dot" style="background:var(--b1)"></div>Record / Shoot</div>
+  <div class="gl-item"><div class="gl-dot" style="background:var(--b2)"></div>Edit / Post-Production</div>
+  <div class="gl-item"><div class="gl-dot" style="background:var(--b3)"></div>Publish</div>
+  <div class="gl-item"><div class="gl-dot" style="background:var(--b4)"></div>Amplify / Distribute</div>
+  <div class="gl-item"><div class="gl-dot" style="background:var(--b5)"></div>Review / Gate</div>
+  <div class="gl-item"><div class="gl-dot" style="background:var(--muted)"></div>Guest Outreach + Story Harvest</div>
+</div>
+<div class="gantt-wrap"><div class="gantt-inner">
+
+<div class="gantt-phase-row">
+  <div style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted);text-align:right;padding-right:12px;display:flex;align-items:center;justify-content:flex-end">Phase</div>
+  <div class="gantt-phase-bar">
+    <div class="gpb gpb-pre" style="grid-column:span 5">Pre-Launch</div>
+    <div class="gpb gpb-ep1" style="grid-column:span 8">Phase 1 — Eps 1–6 (Fortnightly)</div>
+    <div class="gpb gpb-ep2" style="grid-column:span 5">Phase 2 Runway</div>
+  </div>
+</div>
+
+<div class="gantt-header">
+  <div class="gantt-header-label">Activity</div>
+  <div class="gantt-week-labels">
+    <div class="gwl">W1<br><span style="font-size:7px;color:var(--faint)">Mar 2</span></div>
+    <div class="gwl">W2<br><span style="font-size:7px;color:var(--faint)">Mar 9</span></div>
+    <div class="gwl">W3<br><span style="font-size:7px;color:var(--faint)">Mar 16</span></div>
+    <div class="gwl">W4<br><span style="font-size:7px;color:var(--faint)">Mar 23</span></div>
+    <div class="gwl">W5<br><span style="font-size:7px;color:var(--faint)">Mar 30</span></div>
+    <div class="gwl">W6<br><span style="font-size:7px;color:var(--faint)">Apr 6</span></div>
+    <div class="gwl">W7<br><span style="font-size:7px;color:var(--faint)">Apr 13</span></div>
+    <div class="gwl">W8<br><span style="font-size:7px;color:var(--faint)">Apr 20</span></div>
+    <div class="gwl">W9<br><span style="font-size:7px;color:var(--faint)">Apr 27</span></div>
+    <div class="gwl">W10<br><span style="font-size:7px;color:var(--faint)">May 4</span></div>
+    <div class="gwl">W11<br><span style="font-size:7px;color:var(--faint)">May 11</span></div>
+    <div class="gwl">W12<br><span style="font-size:7px;color:var(--faint)">May 18</span></div>
+    <div class="gwl">W13<br><span style="font-size:7px;color:var(--faint)">May 25</span></div>
+    <div class="gwl">W14<br><span style="font-size:7px;color:var(--faint)">Jun 1</span></div>
+    <div class="gwl">W15<br><span style="font-size:7px;color:var(--faint)">Jun 8</span></div>
+    <div class="gwl">W16<br><span style="font-size:7px;color:var(--faint)">Jun 15</span></div>
+    <div class="gwl">W17<br><span style="font-size:7px;color:var(--faint)">Jun 22</span></div>
+    <div class="gwl">W18<br><span style="font-size:7px;color:var(--faint)">Jun 29</span></div>
+  </div>
+</div>
+
+<!-- ─ SECTION: PRE-LAUNCH ─ -->
+<div class="gantt-section"><div class="gantt-section-label">Pre-Launch</div><div class="gantt-section-line"></div></div>
+
+<div class="gantt-row">
+  <div class="grow-label">Guest Outreach + Story Harvest — Eps 1–6</div>
+  <div class="grow-bars">
+    <div class="gcell gs"></div>
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div>
+  </div>
+</div>
+<div class="gantt-row">
+  <div class="grow-label">Shoot Block 1 — Eps 1–3</div>
+  <div class="grow-bars">
+    <div class="gcell empty"></div><div class="gcell gr"></div>
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div>
+  </div>
+</div>
+<div class="gantt-row">
+  <div class="grow-label">Shoot Block 1 — Eps 4–6 + Buffer</div>
+  <div class="grow-bars">
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell gr"></div>
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div>
+  </div>
+</div>
+<div class="gantt-row">
+  <div class="grow-label">Edit / Post-Production — Eps 1–6</div>
+  <div class="grow-bars">
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell ge"></div><div class="gcell ge"></div>
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div>
+  </div>
+</div>
+<div class="gantt-row">
+  <div class="grow-label">Amplify — Trailer + Countdown</div>
+  <div class="grow-bars">
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell ga"></div>
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div>
+  </div>
+</div>
+
+<!-- ─ SECTION: PHASE 1 EPISODES ─ -->
+<div class="gantt-section"><div class="gantt-section-label">Phase 1 — Episodes</div><div class="gantt-section-line"></div></div>
+
+<div class="gantt-row">
+  <div class="grow-label">Ep 1 — Publish</div>
+  <div class="grow-bars">
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell gp"></div>
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div>
+  </div>
+</div>
+<div class="gantt-row">
+  <div class="grow-label">Ep 1 — Amplify</div>
+  <div class="grow-bars">
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell ga"></div><div class="gcell ga"></div>
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div>
+  </div>
+</div>
+<div class="gantt-row">
+  <div class="grow-label">Ep 2 — Publish</div>
+  <div class="grow-bars">
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell gp"></div>
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div>
+  </div>
+</div>
+<div class="gantt-row">
+  <div class="grow-label">Ep 2 — Amplify</div>
+  <div class="grow-bars">
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell ga"></div><div class="gcell ga"></div>
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div>
+  </div>
+</div>
+<div class="gantt-row">
+  <div class="grow-label">Ep 3 — Publish</div>
+  <div class="grow-bars">
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell gp"></div>
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div>
+  </div>
+</div>
+<div class="gantt-row">
+  <div class="grow-label">Ep 3 — Amplify</div>
+  <div class="grow-bars">
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell ga"></div><div class="gcell ga"></div>
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div>
+  </div>
+</div>
+<div class="gantt-row">
+  <div class="grow-label">Ep 4 — Publish</div>
+  <div class="grow-bars">
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell gp"></div>
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div>
+  </div>
+</div>
+<div class="gantt-row">
+  <div class="grow-label">Ep 4 — Amplify</div>
+  <div class="grow-bars">
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell ga"></div><div class="gcell ga"></div>
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div>
+  </div>
+</div>
+<div class="gantt-row">
+  <div class="grow-label">Ep 5 — Publish</div>
+  <div class="grow-bars">
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell gp"></div>
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div>
+  </div>
+</div>
+<div class="gantt-row">
+  <div class="grow-label">Ep 5 — Amplify</div>
+  <div class="grow-bars">
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell ga"></div><div class="gcell ga"></div>
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div>
+  </div>
+</div>
+<div class="gantt-row">
+  <div class="grow-label">Ep 6 — Publish</div>
+  <div class="grow-bars">
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell gp"></div>
+    <div class="gcell empty"></div><div class="gcell empty"></div>
+  </div>
+</div>
+<div class="gantt-row">
+  <div class="grow-label">Ep 6 — Amplify</div>
+  <div class="grow-bars">
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell ga"></div><div class="gcell ga"></div>
+    <div class="gcell empty"></div>
+  </div>
+</div>
+
+<!-- ─ SECTION: PHASE 2 — BLOCK 2 ─ -->
+<div class="gantt-section"><div class="gantt-section-label">Phase 2 — Block 2 (Eps 7–8)</div><div class="gantt-section-line"></div></div>
+
+<div class="gantt-row">
+  <div class="grow-label">Guest Outreach + Story Harvest</div>
+  <div class="grow-bars">
+    <div class="gcell empty"></div><div class="gcell gs"></div><div class="gcell gs"></div><div class="gcell empty"></div><div class="gcell gs"></div><div class="gcell gs"></div>
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div>
+  </div>
+</div>
+<div class="gantt-row">
+  <div class="grow-label">Shoot Block 2 — Eps 7–8</div>
+  <div class="grow-bars">
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell gr"></div><div class="gcell gr"></div>
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div>
+  </div>
+</div>
+<div class="gantt-row">
+  <div class="grow-label">Edit / Post-Production — Eps 7–8</div>
+  <div class="grow-bars">
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell ge"></div><div class="gcell ge"></div>
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div>
+  </div>
+</div>
+
+<!-- ─ SECTION: PHASE 2 — BLOCK 3 ─ -->
+<div class="gantt-section"><div class="gantt-section-label">Phase 2 — Block 3 (Eps 9–10)</div><div class="gantt-section-line"></div></div>
+
+<div class="gantt-row">
+  <div class="grow-label">Guest Outreach + Story Harvest</div>
+  <div class="grow-bars">
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell gs"></div><div class="gcell gs"></div><div class="gcell gs"></div>
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div>
+  </div>
+</div>
+<div class="gantt-row">
+  <div class="grow-label">Shoot Block 3 — Eps 9–10</div>
+  <div class="grow-bars">
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell gr"></div><div class="gcell gr"></div>
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div>
+  </div>
+</div>
+<div class="gantt-row">
+  <div class="grow-label">Edit / Post-Production — Eps 9–10</div>
+  <div class="grow-bars">
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell ge"></div><div class="gcell ge"></div>
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div>
+  </div>
+</div>
+
+<!-- ─ SECTION: PHASE 2 — BLOCK 4 ─ -->
+<div class="gantt-section"><div class="gantt-section-label">Phase 2 — Block 4 (Eps 11–12)</div><div class="gantt-section-line"></div></div>
+
+<div class="gantt-row">
+  <div class="grow-label">Guest Outreach + Story Harvest</div>
+  <div class="grow-bars">
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell gs"></div><div class="gcell gs"></div><div class="gcell gs"></div>
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div>
+  </div>
+</div>
+<div class="gantt-row">
+  <div class="grow-label">Shoot Block 4 — Eps 11–12</div>
+  <div class="grow-bars">
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell gr"></div><div class="gcell gr"></div>
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div>
+  </div>
+</div>
+<div class="gantt-row">
+  <div class="grow-label">Edit / Post-Production — Eps 11–12</div>
+  <div class="grow-bars">
+    <div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell empty"></div><div class="gcell ge"></div><div class="gcell ge"></div>
+    <div class="gcell empty"></div>
+  </div>
+</div>
+
+<!-- MILESTONES -->
+<div style="display:grid;grid-template-columns:220px 1fr;margin:10px 0 4px">
+  <div style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted);text-align:right;padding-right:12px;display:flex;align-items:center;justify-content:flex-end">Milestones</div>
+  <div class="milestone-markers">
+    <div class="mmark empty"></div><div class="mmark empty"></div><div class="mmark empty"></div><div class="mmark empty"></div>
+    <div class="mmark"><div class="mdot"></div>Trailer</div>
+    <div class="mmark"><div class="mdot"></div>Ep 1</div>
+    <div class="mmark empty"></div>
+    <div class="mmark"><div class="mdot"></div>Ep 2</div>
+    <div class="mmark empty"></div>
+    <div class="mmark"><div class="mdot"></div>Ep 3</div>
+    <div class="mmark empty"></div>
+    <div class="mmark"><div class="mdot"></div>Ep 4<br>⊙Gate</div>
+    <div class="mmark empty"></div>
+    <div class="mmark"><div class="mdot"></div>Ep 5</div>
+    <div class="mmark empty"></div>
+    <div class="mmark"><div class="mdot"></div>Ep 6<br>⊙Gate</div>
+    <div class="mmark empty"></div><div class="mmark empty"></div>
+  </div>
+</div>
+
+</div></div>
+
+<!-- BEFORE YOU START -->
+<div style="margin-top:36px;padding:20px 24px;background:var(--surface);border:1px solid var(--border);">
+  <div style="font-family:'JetBrains Mono',monospace;font-size:9px;text-transform:uppercase;letter-spacing:0.1em;color:var(--accent);margin-bottom:14px;">Before You Start — Pre-Production Checklist</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:24px;font-size:12px;color:var(--muted);line-height:1.7;">
+    <div><strong style="color:var(--text);font-weight:400;display:block;margin-bottom:4px;">Recording Infrastructure</strong>LED backdrop, lighting rig, and audio setup confirmed and tested before the W2 shoot — not on shoot day. Room acoustics checked. Test record reviewed on a large screen before any guest walks in.</div>
+    <div><strong style="color:var(--text);font-weight:400;display:block;margin-bottom:4px;">Digital Presence</strong>YouTube, Spotify, Apple Podcasts, LinkedIn, Instagram, Substack — consistent naming across all, set up before the trailer drops end of W5. Substack seeded with at least one post before Ep 1 goes live.</div>
+    <div><strong style="color:var(--text);font-weight:400;display:block;margin-bottom:4px;">Visual Identity</strong>Thumbnail template, episode card design, lower thirds, and colour language locked before W4 post-production begins. Clips and trailer cannot be produced without this. Every episode and every phase uses the same identity system.</div>
+  </div>
+  <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border);font-size:12px;color:var(--muted);line-height:1.7;"><strong style="color:var(--text);font-weight:400;">Metrics</strong> — Track YouTube performance for every episode using the Metrics tab. Log at 72hrs and 7 days post-publish. This data directly informs guest selection and topic decisions for Phase 2 Shoot Blocks 3 and 4.</div>
+</div>
+</div>
+
+<!-- ══ PHASE 1 ══ -->
+<div class="panel" id="s1">
+<div class="page-title">Phase 1 <em>Episodes</em></div>
+<div class="page-sub">Six episodes. All recorded W2–W3. Ep 1 live Apr 6, then fortnightly through Jun 15. Four topic options per guest — one confirmed before the story harvest call.</div>
+<div class="s1-grid">
+
+<div class="guest-card"><div class="guest-card-head" style="border-top:3px solid var(--g1)">
+  <div class="gc-ep">Ep 01 · B-Side · Apr 6</div><div class="gc-name">Dr. Satish</div><div class="gc-company">Ai Health Highway · AiSteth</div>
+  <div class="gc-badges"><span class="gc-badge" style="background:rgba(232,52,26,0.15);color:var(--g1)">HealthTech</span><span class="gc-badge" style="background:rgba(232,52,26,0.15);color:var(--g1)">MedTech</span><span class="gc-badge" style="background:rgba(126,203,126,0.08);color:var(--muted)">Army Bkg</span></div>
+</div><div class="guest-card-body">
+  <div class="topic-item"><div class="topic-num">TOPIC 01</div><div class="topic-title">An Army Doctor's Case for Rethinking Where Healthcare Actually Begins</div><div class="topic-desc">A decade in the Indian Army shaped a founding conviction that healthcare's most important intervention happens before the hospital, not inside it.</div></div>
+  <div class="topic-item"><div class="topic-num">TOPIC 02</div><div class="topic-title">5,500 Cardiologists for 1.4 Billion People — AiSteth and the Last Mile Diagnostic Problem</div><div class="topic-desc">The structural impossibility at the centre of Indian cardiac care, and how an AI stethoscope triaging in under two minutes brings specialist diagnostics to every PHC.</div></div>
+  <div class="topic-item"><div class="topic-num">TOPIC 03</div><div class="topic-title">The Snickometer and the Stethoscope — How a Cricket Analogy Became a Medical Device</div><div class="topic-desc">Sound visualisation in cricket maps onto cardiac auscultation — and how that parallel became the architecture of AiSteth.</div></div>
+  <div class="topic-item"><div class="topic-num">TOPIC 04</div><div class="topic-title">MedTech Doesn't Move Fast — And That's Not a Bug</div><div class="topic-desc">Why the fail-fast gospel is the wrong model for medical devices, and what seven years of building in healthcare teaches about the discipline real innovation requires.</div></div>
+</div></div>
+
+<div class="guest-card"><div class="guest-card-head" style="border-top:3px solid var(--g2)">
+  <div class="gc-ep">Ep 02 · B-Side / Gospel · Apr 20</div><div class="gc-name">Ishita Sawant</div><div class="gc-company">Meolaa / HIRA</div>
+  <div class="gc-badges"><span class="gc-badge" style="background:rgba(242,200,75,0.12);color:var(--g2)">FMCG</span><span class="gc-badge" style="background:rgba(242,200,75,0.12);color:var(--g2)">Consumer Brands</span><span class="gc-badge" style="background:rgba(126,203,126,0.08);color:var(--muted)">Solo Founder</span></div>
+</div><div class="guest-card-body">
+  <div class="topic-item"><div class="topic-num">TOPIC 01</div><div class="topic-title">What 600,000 Customers Taught Her That No Business Plan Could</div><div class="topic-desc">How a marketplace's own data became the case for dismantling it — and what Ishita chose to build instead.</div></div>
+  <div class="topic-item"><div class="topic-num">TOPIC 02</div><div class="topic-title">Solo, Bengaluru-Based, and Building India's Next FMCG House</div><div class="topic-desc">What it takes to compete in one of India's most entrenched categories without a co-founder, a corporate pedigree, or a legacy supply chain.</div></div>
+  <div class="topic-item"><div class="topic-num">TOPIC 03</div><div class="topic-title">Consumer Data First, Brand Second — A Different Way to Build FMCG</div><div class="topic-desc">How starting with 600,000 marketplace customers changed the order of operations — letting demand intelligence design the product.</div></div>
+  <div class="topic-item"><div class="topic-num">TOPIC 04</div><div class="topic-title">What Incumbents Get Wrong About the Indian Consumer — And How a Lean Team Gets It Right</div><div class="topic-desc">The gap between legacy FMCG research and what a data-native, AI-assisted team can see and act on in real time.</div></div>
+</div></div>
+
+<div class="guest-card"><div class="guest-card-head" style="border-top:3px solid var(--g3)">
+  <div class="gc-ep">Ep 03 · Challenge the Gospel · May 4</div><div class="gc-name">Dinesh Arora</div><div class="gc-company">Finnulate</div>
+  <div class="gc-badges"><span class="gc-badge" style="background:rgba(90,159,212,0.12);color:var(--g3)">RegTech</span><span class="gc-badge" style="background:rgba(90,159,212,0.12);color:var(--g3)">BFSI / AI</span><span class="gc-badge" style="background:rgba(126,203,126,0.08);color:var(--muted)">37 Yrs Banking</span></div>
+</div><div class="guest-card-body">
+  <div class="topic-item"><div class="topic-num">TOPIC 01</div><div class="topic-title">The Banker Who Spent 37 Years Learning the Problem Before Solving It</div><div class="topic-desc">What four decades inside Indian and African banking teaches you that no accelerator can — and the moment that depth finally demanded a decision.</div></div>
+  <div class="topic-item"><div class="topic-num">TOPIC 02</div><div class="topic-title">The Compliance Officer's Burden — And the Case for Making It Disappear</div><div class="topic-desc">Why manual compliance remains one of the most consequential unsolved problems in financial services, and what it costs every time a circular goes untracked.</div></div>
+  <div class="topic-item"><div class="topic-num">TOPIC 03</div><div class="topic-title">The Compliance Problem Every Bank Has and Almost None Have Solved</div><div class="topic-desc">A sector-level examination of why regulatory compliance has resisted automation for so long, and what building an AI-native solution actually requires.</div></div>
+  <div class="topic-item"><div class="topic-num">TOPIC 04</div><div class="topic-title">Selling Accountability — The Hardest Conversation in Financial Services</div><div class="topic-desc">What happens when your product asks a regulated institution to stake its regulatory standing on software it didn't build — and how you earn that trust.</div></div>
+</div></div>
+
+<div class="guest-card"><div class="guest-card-head" style="border-top:3px solid var(--g4)">
+  <div class="gc-ep">Ep 04 · Challenge the Gospel · May 18</div><div class="gc-name">Sivi AI</div><div class="gc-company">Sona J Odayappan + Ram Ganesan</div>
+  <div class="gc-badges"><span class="gc-badge" style="background:rgba(155,126,200,0.12);color:var(--g4)">Generative AI</span><span class="gc-badge" style="background:rgba(155,126,200,0.12);color:var(--g4)">Design Tech</span><span class="gc-badge" style="background:rgba(126,203,126,0.08);color:var(--muted)">140+ Countries</span></div>
+</div><div class="guest-card-body">
+  <div class="topic-item"><div class="topic-num">TOPIC 01</div><div class="topic-title">The Large Design Model — Why Sivi Chose Composition Over Generation</div><div class="topic-desc">Element-by-element composition vs. flat image generation — what that architectural bet says about where AI creative tools actually need to go.</div></div>
+  <div class="topic-item"><div class="topic-num">TOPIC 02</div><div class="topic-title">Thirty Million Data Points Before a Single User</div><div class="topic-desc">Three years building proprietary design intelligence from scratch before shipping anything public — and why that foundation is the company's most defensible asset.</div></div>
+  <div class="topic-item"><div class="topic-num">TOPIC 03</div><div class="topic-title">The Designer and the Engineer — How Opposing Expertise Built a New Creative Category</div><div class="topic-desc">14 years of design practice and 17 years of AI engineering converging — and why that combination produced something neither could have built alone.</div></div>
+  <div class="topic-item"><div class="topic-num">TOPIC 04</div><div class="topic-title">From Bengaluru to 140 Countries — Without the Silicon Valley Playbook</div><div class="topic-desc">Majority users in the US and Europe, built by a small team in India — what that journey reveals about where world-class AI product development can actually happen.</div></div>
+</div></div>
+
+<div class="guest-card"><div class="guest-card-head" style="border-top:3px solid var(--g5)">
+  <div class="gc-ep">Ep 05 · Sector Zero · Jun 1</div><div class="gc-name">Chand Deshwal</div><div class="gc-company">CloudVerse AI</div>
+  <div class="gc-badges"><span class="gc-badge" style="background:rgba(126,203,126,0.1);color:var(--g5)">Cloud / FinOps</span><span class="gc-badge" style="background:rgba(126,203,126,0.1);color:var(--g5)">Enterprise SaaS</span><span class="gc-badge" style="background:rgba(126,203,126,0.08);color:var(--muted)">ex-IBM · Avanade</span></div>
+</div><div class="guest-card-body">
+  <div class="topic-item"><div class="topic-num">TOPIC 01</div><div class="topic-title">The Invisible 30 Percent — Cloud Waste, FinOps, and the Discipline Enterprises Are Still Learning</div><div class="topic-desc">Why a third of enterprise cloud spend disappears silently, and why most organisations are still at the very beginning of this learning curve.</div></div>
+  <div class="topic-item"><div class="topic-num">TOPIC 02</div><div class="topic-title">Multi-Cloud Was Supposed to Save Money — Here Is the Complexity It Created Instead</div><div class="topic-desc">The operational reality of running infrastructure across AWS, Azure, GCP and Oracle — why the business case rarely survives contact with the truth.</div></div>
+  <div class="topic-item"><div class="topic-num">TOPIC 03</div><div class="topic-title">What IBM's Hardest Global Accounts Teach You About Building Enterprise Intelligence</div><div class="topic-desc">How decades of delivering technology transformation at global scale shapes the way you think about building a platform company from scratch.</div></div>
+  <div class="topic-item"><div class="topic-num">TOPIC 04</div><div class="topic-title">FinOps as a Competitive Discipline — Why Cloud Financial Intelligence Is Now a Strategic Layer</div><div class="topic-desc">How cloud cost governance moved from back-office accounting to a first-class strategic capability in mature engineering organisations.</div></div>
+</div></div>
+
+<div class="guest-card"><div class="guest-card-head" style="border-top:3px solid var(--g6)">
+  <div class="gc-ep">Ep 06 · Fund Perspective · Jun 15</div><div class="gc-name">Tap Invest</div><div class="gc-company">Soumya Kushwaha · Nishchay Nath · Himanshu Chowdhary</div>
+  <div class="gc-badges"><span class="gc-badge" style="background:rgba(240,122,48,0.12);color:var(--g6)">FinTech</span><span class="gc-badge" style="background:rgba(240,122,48,0.12);color:var(--g6)">Alt Investments</span><span class="gc-badge" style="background:rgba(126,203,126,0.08);color:var(--muted)">₹1,500Cr+ Deployed</span></div>
+</div><div class="guest-card-body">
+  <div class="topic-item"><div class="topic-num">TOPIC 01</div><div class="topic-title">The Asset Class India's HNIs Never Shared</div><div class="topic-desc">Asset leasing and invoice discounting compounded wealth for sophisticated investors for decades. Why retail access didn't exist sooner, and what it took to build it.</div></div>
+  <div class="topic-item"><div class="topic-num">TOPIC 02</div><div class="topic-title">PE, McKinsey and Product — Three Mental Models, One Capital Platform</div><div class="topic-desc">A PE operator, a management consultant, and a product builder at the same founding table — where that combination creates clarity and where it creates friction.</div></div>
+  <div class="topic-item"><div class="topic-num">TOPIC 03</div><div class="topic-title">What $180M Deployed Teaches You About Financial Trust in India</div><div class="topic-desc">The trust architecture behind a platform asking 100,000 retail investors into a category they've never encountered.</div></div>
+  <div class="topic-item"><div class="topic-num">TOPIC 04</div><div class="topic-title">Building in a Category the Regulator Is Still Defining</div><div class="topic-desc">Constructing product roadmaps in a space where the regulatory framework is actively evolving — and whether that constraint is a liability or a long-term moat.</div></div>
+</div></div>
+
+</div><!-- end s1-grid -->
+</div><!-- end panel -->
+
+<!-- ══ WEEKLY PLAN ══ -->
+<div class="panel" id="weeks">
+<div class="page-title">Weekly <em>Plan</em></div>
+<div class="page-sub">All 16 weeks mapped — Phase 1 and Phase 2 running in parallel from W6 onward. Click any week to expand.</div>
+<div class="week-filter">
+  <button class="wf-btn active" onclick="filterWeeks('all',this)">All Weeks</button>
+  <button class="wf-btn" onclick="filterWeeks('pre',this)">Pre-Launch</button>
+  <button class="wf-btn" onclick="filterWeeks('shoot',this)">Shoot Weeks</button>
+  <button class="wf-btn" onclick="filterWeeks('ep',this)">Episode Weeks</button>
+  <button class="wf-btn" onclick="filterWeeks('ph2',this)">Phase 2 Focus</button>
+</div>
+<div class="week-cards" id="weekCards"></div>
+</div>
+
+<!-- ══ TRACKER ══ -->
+<div class="panel" id="tracker">
+<div class="page-title">Daily <em>Tracker</em></div>
+<div class="page-sub">Click status pill to cycle: TODO → IN PROGRESS → DONE → SKIP. All 16 weeks mapped across both phases.</div>
+<div class="tracker-stats">
+  <div class="ts-cell"><div class="ts-val" id="stat-done">0</div><div class="ts-label">Tasks Done</div></div>
+  <div class="ts-cell"><div class="ts-val" id="stat-eps">0</div><div class="ts-label">Episodes Published</div></div>
+  <div class="ts-cell"><div class="ts-val" id="stat-shoots">0</div><div class="ts-label">Episodes Shot</div></div>
+  <div class="ts-cell"><div class="ts-val" id="stat-amplified">0</div><div class="ts-label">Amplification Done</div></div>
+</div>
+<div class="tracker-filter">
+  <button class="tf-btn active" onclick="filterTracker('all',this)">All</button>
+  <button class="tf-btn" onclick="filterTracker('W1',this)">W1</button>
+  <button class="tf-btn" onclick="filterTracker('W2',this)">W2</button>
+  <button class="tf-btn" onclick="filterTracker('W3',this)">W3</button>
+  <button class="tf-btn" onclick="filterTracker('W4',this)">W4</button>
+  <button class="tf-btn" onclick="filterTracker('W5',this)">W5</button>
+  <button class="tf-btn" onclick="filterTracker('W6',this)">W6</button>
+  <button class="tf-btn" onclick="filterTracker('W7',this)">W7</button>
+  <button class="tf-btn" onclick="filterTracker('W8',this)">W8</button>
+  <button class="tf-btn" onclick="filterTracker('W9',this)">W9</button>
+  <button class="tf-btn" onclick="filterTracker('W10',this)">W10</button>
+  <button class="tf-btn" onclick="filterTracker('W11',this)">W11</button>
+  <button class="tf-btn" onclick="filterTracker('W12',this)">W12</button>
+  <button class="tf-btn" onclick="filterTracker('W13',this)">W13</button>
+  <button class="tf-btn" onclick="filterTracker('W14',this)">W14</button>
+  <button class="tf-btn" onclick="filterTracker('W15',this)">W15</button>
+  <button class="tf-btn" onclick="filterTracker('W16',this)">W16</button>
+</div>
+<div class="tracker-table-wrap">
+  <table class="tracker-table">
+    <thead><tr>
+      <th style="width:90px">Week</th>
+      <th>Task</th>
+      <th style="width:110px">Type</th>
+      <th>Target / Success Signal</th>
+      <th style="width:130px">Actual Result</th>
+      <th style="width:110px">Status</th>
+    </tr></thead>
+    <tbody id="trackerBody"></tbody>
+  </table>
+</div>
+</div>
+
+<!-- ══ METRICS ══ -->
+<div class="panel" id="metrics">
+<div class="page-title">YouTube <em>Metrics</em></div>
+<div class="page-sub">Log every episode at 72hrs and 7 days post-publish. These numbers drive Phase 2 Block 3 and 4 guest and topic decisions.</div>
+<div class="section-title">Metric Definitions <span>What each number means and why it matters</span></div>
+<div class="metrics-defs">
+  <div class="metric-def-card"><div class="metric-def-name">Views</div><div class="metric-def-desc">Total watches (minimum ~30 seconds). Surface-level reach signal — useful for absolute audience size but misleading without avg % viewed alongside it.</div><div class="metric-def-bench">Track at: 72h · 7 days · 28 days</div></div>
+  <div class="metric-def-card"><div class="metric-def-name">Average % Viewed</div><div class="metric-def-desc">Percentage of the total video length the average viewer watched. YouTube weights this heavily in recommendations. High views + low % viewed = a headline problem. This is your most diagnostic metric — check it first.</div><div class="metric-def-bench">Target: 40%+ · Strong: 50%+ · Excellent: 60%+</div></div>
+  <div class="metric-def-card"><div class="metric-def-name">Average View Duration</div><div class="metric-def-desc">Average time watched before drop-off in minutes:seconds. Paired with % viewed, this tells you whether retention loss is at the open (hook failing), middle (pacing), or close (irrelevant ending). Check the audience retention graph in YouTube Studio.</div><div class="metric-def-bench">Watch the drop-off graph — the shape matters more than the number</div></div>
+  <div class="metric-def-card"><div class="metric-def-name">Impressions</div><div class="metric-def-desc">How many times your thumbnail appeared on YouTube across Browse, Home, Suggested, and Search. Low impressions = YouTube hasn't committed to surfacing this video. High impressions + low CTR = thumbnail or title not working.</div><div class="metric-def-bench">Track the trend per episode — growth indicates algorithmic momentum</div></div>
+  <div class="metric-def-card"><div class="metric-def-name">Impression CTR</div><div class="metric-def-desc">Percentage of impressions that converted to a view. Pure thumbnail + title quality signal. Low CTR means the topic or guest isn't landing in the thumbnail — or the title isn't creating enough pull to click.</div><div class="metric-def-bench">Good: 4–7% · Strong: 8–10% · Exceptional: 10%+</div></div>
+  <div class="metric-def-card"><div class="metric-def-name">Watch Time (Hours)</div><div class="metric-def-desc">Total accumulated hours watched. YouTube's primary ranking and recommendation input — more important than raw views. A single episode with strong watch time can surface the entire channel to new audiences.</div><div class="metric-def-bench">Compound across episodes — total channel watch time is what moves the algorithm</div></div>
+  <div class="metric-def-card"><div class="metric-def-name">Subscribers Gained</div><div class="metric-def-desc">New subscribers credited to each episode. The most important long-term signal — shows which episodes convert casual viewers into invested audience. Compare per episode and per pillar. This is the data that informs Block 4 guest selection.</div><div class="metric-def-bench">Compare per episode — this identifies your best conversion content</div></div>
+  <div class="metric-def-card"><div class="metric-def-name">Traffic Sources</div><div class="metric-def-desc">Where viewers came from: YouTube Search, Browse / Suggested (algorithm), External (LinkedIn, Substack, direct share), Channel Page. Goal over time is for External % to decline as algorithmic sources grow — that indicates the channel is earning independent momentum.</div><div class="metric-def-bench">Goal: External % declines as Browse / Suggested grows over episodes</div></div>
+  <div class="metric-def-card"><div class="metric-def-name">Comments</div><div class="metric-def-desc">Total comments + quality. A substantive comment — engaging with a specific idea — is worth more than ten generic ones. YouTube treats comments as a strong engagement signal. Reply to every substantive comment within 48 hours of publish.</div><div class="metric-def-bench">Target: 5+ substantive comments per episode in first 72hrs</div></div>
+  <div class="metric-def-card"><div class="metric-def-name">Likes + Like Ratio</div><div class="metric-def-desc">Total likes and the ratio of likes to views. Not YouTube's primary signal but a useful sentiment proxy. A low like ratio on a high-view episode often means the audience found it interesting but not shareable — useful qualitative signal.</div><div class="metric-def-bench">Like ratio target: 3–5% of views</div></div>
+</div>
+<div class="section-title">Episode Performance Log <span>Fill after each episode at 72hrs and 7 days</span></div>
+<div class="metrics-table-wrap">
+  <table class="metrics-table">
+    <thead><tr>
+      <th class="left-th" style="min-width:160px">Episode</th>
+      <th>Views<br>72h</th><th>Views<br>7-day</th><th>Avg %<br>Viewed</th><th>Avg View<br>Duration</th>
+      <th>Impressions<br>7-day</th><th>CTR<br>(%)</th><th>Watch Time<br>(hrs)</th>
+      <th>Subs<br>Gained</th><th>Comments<br>72h</th><th>Likes<br>7-day</th><th>Top Traffic<br>Source</th>
+    </tr></thead>
+    <tbody id="metricsBody"></tbody>
+  </table>
+</div>
+<div style="margin-top:12px;font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:0.06em;">All data from YouTube Studio · Analytics tab · Log within 72hrs and at 7 days post-publish</div>
+</div>
+
+<script>
+function showPanel(id,btn){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.htab').forEach(b=>b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if(btn) btn.classList.add('active');
+}
+function filterWeeks(type,btn){
+  document.querySelectorAll('.wf-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.week-card').forEach(c=>{ c.style.display=(type==='all'||c.dataset.type===type||c.dataset.type2===type)?'':'none'; });
+}
+function toggleWeek(card){ card.classList.toggle('open'); }
+
+const weekData=[
+  {w:'W1',type:'pre',dates:'Mar 2–6',title:'Guest Outreach + Story Harvest — All 6 Phase 1 Guests',
+   tags:[{cls:'setup',label:'Outreach'},{cls:'setup',label:'Setup'}],
+   left:[
+     {cls:'setup',t:'Send topic shortlist to all 6 guests — 3 options each. Request preferred topic and W2/W3 recording slot.'},
+     {cls:'setup',t:'Story harvest calls: Dr. Satish, Ishita, Dinesh. Extract the specific moment, the number, the turn — not the overview.'},
+     {cls:'setup',t:'Story harvest calls: Sivi AI, Chand Deshwal, Tap Invest (all 3 co-founders).'},
+     {cls:'b1',t:'Confirm studio: LED backdrop, audio rig, lighting — fully tested this week, not on shoot day.'},
+   ],right:[
+     {cls:'setup',t:'Lock visual identity: thumbnail template, episode card, lower thirds, colour system. Post-prod cannot begin without this.'},
+     {cls:'setup',t:'Set up YouTube, Spotify, Apple Podcasts, LinkedIn, Instagram, Substack — consistent handle across all.'},
+     {cls:'setup',t:'Begin outreach to Block 2 (Eps 7–8) guest candidates — at least 4 shortlisted, first contact sent.'},
+   ],
+   kpis:[{v:'6/6',l:'Topics confirmed'},{v:'6/6',l:'Harvest calls done'},{v:'Studio',l:'Ready'},{v:'Block 2',l:'Outreach started'}],
+   gate:{text:'Gate: All 6 guest topics confirmed, story harvest complete, W2/W3 slots locked. Block 2 outreach initiated. Do not enter the shoot without full confirmation on Phase 1.'}
+  },
+  {w:'W2',type:'shoot',dates:'Mar 9–13',title:'Shoot Block 1 Pt 1 — Eps 1–3 + Block 2 Outreach Continues',
+   tags:[{cls:'b1',label:'Record'},{cls:'setup',label:'Block 2 Outreach'}],
+   left:[
+     {cls:'b1',t:'Day 1: Record Ep 1 — Dr. Satish (B-Side). Flag 3–5 clip timestamps immediately after while conversation is fresh.'},
+     {cls:'b1',t:'Day 2: Record Ep 2 — Ishita Sawant (B-Side/Gospel). Flag 3–5 clip timestamps. Send personal thank-you to Ep 1 guest today.'},
+     {cls:'b1',t:'Day 3: Record Ep 3 — Dinesh Arora (Challenge the Gospel). Flag clips.'},
+     {cls:'b1',t:'Day 4: Technical review of Eps 1–3 raw recordings. Flag any reshoot sections before moving to W3.'},
+   ],right:[
+     {cls:'setup',t:'Continue Block 2 outreach — follow up on first contact, shortlist to 2 confirmed guests for Eps 7–8.'},
+     {cls:'setup',t:'Behind-the-scenes content from shoot days: Instagram Stories, Reels teaser.'},
+     {cls:'setup',t:'Document: the unexpected moment, the sharpest line, the clip you didn\'t plan for. This becomes the editor brief.'},
+   ],
+   kpis:[{v:'3/6',l:'Eps recorded'},{v:'15+',l:'Clip timestamps'},{v:'Block 2',l:'Guests shortlisted'}],
+   gate:{text:'Gate: Eps 1–3 technically clean before leaving W2. Flag anything needing reshoot — W3 buffer exists for this.'}
+  },
+  {w:'W3',type:'shoot',dates:'Mar 16–20',title:'Shoot Block 1 Pt 2 — Eps 4–6 + Buffer + Block 2 Story Harvest',
+   tags:[{cls:'b1',label:'Record'},{cls:'setup',label:'Block 2 Harvest'}],
+   left:[
+     {cls:'b1',t:'Day 1: Record Ep 4 — Sivi AI (Challenge the Gospel). Flag 3–5 clip timestamps.'},
+     {cls:'b1',t:'Day 2: Record Ep 5 — Chand Deshwal (Sector Zero). Flag clips.'},
+     {cls:'b1',t:'Day 3: Record Ep 6 — Tap Invest (Fund Perspective). Flag clips. All 6 Phase 1 episodes in the can.'},
+     {cls:'b1',t:'Day 4 (buffer): Reshoot any flagged sections from W2 or W3. Final technical sign-off on all 6 raw files.'},
+   ],right:[
+     {cls:'setup',t:'Confirm Block 2 guest line-up (Eps 7–8) — topics agreed, recording slots confirmed for W7.'},
+     {cls:'setup',t:'Story harvest calls for Block 2 guests — extract the specific moments before the W4 edit sprint begins.'},
+     {cls:'setup',t:'Send personal thank-you notes to Eps 4–6 guests same day as recording.'},
+   ],
+   kpis:[{v:'6/6',l:'All eps recorded'},{v:'30+',l:'Total clip timestamps'},{v:'Block 2',l:'Guests + topics confirmed'}],
+   gate:{text:'Gate: All 6 Phase 1 recordings technically approved. Block 2 guest line-up and topics locked. Do not begin post-production on a file that may need a reshoot.'}
+  },
+  {w:'W4',type:'pre',dates:'Mar 23–27',title:'Post-Production Begins — Teaser Live This Week',
+   tags:[{cls:'b2',label:'Edit'},{cls:'b4',label:'Teaser Live'}],
+   left:[
+     {cls:'b4',t:'Cut and publish teaser: 60–90 seconds, full visual identity. First public signal that CTSQ exists. Publish across LinkedIn, Instagram, X.'},
+     {cls:'b2',t:'Full episode edits in progress for Eps 1–3. Use clip timestamp documents as the editor brief.'},
+     {cls:'b2',t:'Begin pulling LinkedIn clips (60–90s, subtitles) for Eps 1–2.'},
+   ],right:[
+     {cls:'b2',t:'Full episode edits — Eps 4–6. All 6 underway simultaneously.'},
+     {cls:'b2',t:'Draft Substack companion posts for Eps 1–3. Not transcripts — the angle the episode gestured at but didn\'t fully say.'},
+     {cls:'setup',t:'Begin compiling Episode Kits for Eps 1–3: guest clip, pre-written LinkedIn post, pull quote graphic.'},
+   ],
+   kpis:[{v:'Teaser',l:'Live this week'},{v:'6',l:'Edits in progress'}],
+   gate:null
+  },
+  {w:'W5',type:'pre',dates:'Mar 30 – Apr 3',title:'All Edits + Clips Locked — Trailer Drops End of Week',
+   tags:[{cls:'b2',label:'Lock Edits'},{cls:'b4',label:'Trailer Live'}],
+   left:[
+     {cls:'b2',t:'All 6 episode edits reviewed and locked. No changes after today.'},
+     {cls:'b2',t:'All LinkedIn clips and Shorts/Reels (2 per episode, hook-first, subtitles) finalised — 18 clips total, ready to schedule.'},
+     {cls:'b4',t:'Trailer produced and approved. Drops end of W5 across all channels. Countdown to Ep 1 (Apr 6) begins.'},
+   ],right:[
+     {cls:'b2',t:'All 6 Substack companion posts drafted and queued.'},
+     {cls:'setup',t:'All 6 Episode Kits completed: guest clip, pre-written LinkedIn post, pull quote graphic. Ready to send per episode.'},
+     {cls:'b4',t:'YouTube Premiere for Ep 1 set for Apr 6. All social distribution pre-scheduled.'},
+     {cls:'setup',t:'Block 2 story harvest calls complete (if not done in W3). Eps 7–8 editor briefs drafted.'},
+   ],
+   kpis:[{v:'6/6',l:'Eps locked'},{v:'18',l:'Clips ready'},{v:'Trailer',l:'Live end of W5'}],
+   gate:{text:'Gate: Trailer live by Thursday Apr 3. YouTube Premiere for Ep 1 set. If trailer is not live this week, Ep 1 launch shifts accordingly.'}
+  },
+  {w:'W6',type:'ep',dates:'Apr 6',title:'Ep 1 Live — Dr. Satish + Block 2 Shoot Begins',type2:'shoot',
+   tags:[{cls:'b3',label:'Publish'},{cls:'b4',label:'Amplify'},{cls:'b1',label:'Shoot Block 2'}],
+   left:[
+     {cls:'b3',t:'YouTube Premiere fires. LinkedIn clip drops simultaneously. Reply to every comment in the first 3 hours — set the tone early.'},
+     {cls:'b4',t:'Substack Ep 1 companion live 2hrs after YouTube. Ep 1 Shorts staggered over 48hrs.'},
+     {cls:'b4',t:'Episode Kit sent to Dr. Satish 48hrs before publish. Confirm guest posts on LinkedIn same day.'},
+   ],right:[
+     {cls:'gv',t:'Log Ep 1 metrics at 72hrs in Metrics tab: views, avg % viewed, CTR, impressions, watch time, subs gained, comments. This is your baseline.'},
+     {cls:'b1',t:'Shoot Block 2 begins. Record Ep 7 this week — flag 3–5 clip timestamps immediately after.'},
+     {cls:'setup',t:'Behind-the-scenes content from Block 2 shoot for Instagram Stories.'},
+   ],
+   kpis:[{v:'40%+',l:'Avg % viewed'},{v:'5+',l:'Comments (72h)'},{v:'Ep 7',l:'Shot this week'}],
+   gate:null
+  },
+  {w:'W7',type:'shoot',dates:'Apr 13–17',title:'Shoot Block 2 Continues — Ep 8 + Block 3 Outreach Begins',type2:'ph2',
+   tags:[{cls:'b1',label:'Record'},{cls:'setup',label:'Block 3 Outreach'}],
+   left:[
+     {cls:'b1',t:'Record Ep 8 — complete Shoot Block 2. Flag 3–5 clip timestamps immediately after.'},
+     {cls:'b1',t:'Technical review of Eps 7–8 raw recordings. Approve both files before post-production begins.'},
+     {cls:'b4',t:'Continue Ep 1 amplification: LinkedIn clip 2 if strong performance, community engagement, replies to late comments.'},
+   ],right:[
+     {cls:'setup',t:'Block 3 outreach begins — shortlist Block 3 (Eps 9–10) guest candidates. Send first contact. At least one episode from a sector not yet covered in Phase 1.'},
+     {cls:'setup',t:'Send personal thank-you to Block 2 guests. Begin editor briefs for Eps 7–8 using clip timestamp docs.'},
+   ],
+   kpis:[{v:'2/2',l:'Block 2 eps shot'},{v:'Block 3',l:'Outreach sent'}],
+   gate:{text:'Gate: Eps 7–8 technically approved before post-production begins. Block 3 guest shortlist ready.'}
+  },
+  {w:'W8',type:'ep',dates:'Apr 20',title:'Ep 2 Live — Ishita Sawant + Block 2 Post-Production',type2:'ph2',
+   tags:[{cls:'b3',label:'Publish'},{cls:'b2',label:'Edit Block 2'}],
+   left:[
+     {cls:'b3',t:'Ep 2 live. LinkedIn clip drops simultaneously. First strong FMCG/consumer audience test — track CTR separately from Ep 1.'},
+     {cls:'b4',t:'Substack Ep 2 companion 2hrs after YouTube. Shorts staggered over 48hrs. Episode Kit sent 48hrs prior.'},
+   ],right:[
+     {cls:'b2',t:'Block 2 post-production in full swing — full episode edits, LinkedIn clips, Shorts for Eps 7–8.'},
+     {cls:'gv',t:'Compare Ep 2 metrics to Ep 1 baseline. What is the same audience doing differently? Is there a pillar or format signal? Log in Metrics tab.'},
+     {cls:'setup',t:'Block 3 outreach: follow up, confirm 2 guests for Eps 9–10. Topics shortlisted.'},
+   ],
+   kpis:[{v:'Ep 2 vs Ep 1',l:'Metrics compared'},{v:'Eps 7–8',l:'Edits in progress'}],
+   gate:null
+  },
+  {w:'W9',type:'ph2',dates:'Apr 27',title:'Block 2 Post-Production Locked + Block 3 Story Harvest',
+   tags:[{cls:'b2',label:'Lock Block 2'},{cls:'setup',label:'Block 3 Harvest'}],
+   left:[
+     {cls:'b2',t:'Block 2 edits fully locked — Eps 7–8 complete: full episodes, clips, Shorts, Substack posts, Episode Kits all ready.'},
+     {cls:'b4',t:'Continue Ep 2 amplification — LinkedIn second clip, community engagement, replies.'},
+   ],right:[
+     {cls:'setup',t:'Block 3 guests confirmed — topics agreed, recording slots booked for W10–W11.'},
+     {cls:'setup',t:'Block 3 story harvest calls: extract the specific moments and turns for Eps 9–10 before shoot day.'},
+   ],
+   kpis:[{v:'Eps 7–8',l:'Fully produced'},{v:'Block 3',l:'Guests + topics locked'}],
+   gate:{text:'Gate: Eps 7–8 fully produced and Episode Kits ready before Block 3 shoot begins. Block 3 story harvest complete.'}
+  },
+  {w:'W10',type:'shoot',dates:'May 4',title:'Ep 3 Live — Dinesh + Shoot Block 3 Begins + Block 4 Outreach',type2:'ep',
+   tags:[{cls:'b3',label:'Publish'},{cls:'b1',label:'Shoot Block 3'},{cls:'setup',label:'Block 4 Outreach'}],
+   left:[
+     {cls:'b3',t:'Ep 3 live. Target BFSI and compliance communities specifically in LinkedIn and X distribution.'},
+     {cls:'b4',t:'Substack Ep 3 companion 2hrs after YouTube. Shorts staggered. Episode Kit sent to Dinesh 48hrs prior.'},
+     {cls:'gv',t:'Log Ep 3 metrics at 72hrs. Three episodes live: which pillar leads? Which guest drove most subscriber conversions?'},
+   ],right:[
+     {cls:'b1',t:'Shoot Block 3 — Record Ep 9. Flag 3–5 clip timestamps immediately after.'},
+     {cls:'setup',t:'Block 4 outreach begins — shortlist Block 4 (Eps 11–12) guest candidates. Send first contact. Use Phase 1 data to inform pillar and sector choices.'},
+   ],
+   kpis:[{v:'3-ep',l:'Pattern visible'},{v:'Ep 9',l:'Shot this week'},{v:'Block 4',l:'Outreach started'}],
+   gate:null
+  },
+  {w:'W11',type:'shoot',dates:'May 11',title:'Shoot Block 3 Ep 10 + Block 3 Post-Production Begins',type2:'ph2',
+   tags:[{cls:'b1',label:'Record'},{cls:'b2',label:'Edit Block 3'}],
+   left:[
+     {cls:'b1',t:'Record Ep 10 — complete Shoot Block 3. Flag clip timestamps immediately after.'},
+     {cls:'b1',t:'Technical review of Eps 9–10 raw recordings. Approve both before post-production begins.'},
+     {cls:'b4',t:'Continue Ep 3 amplification — second LinkedIn clip if strong performance, community replies.'},
+   ],right:[
+     {cls:'b2',t:'Block 3 post-production begins — full episode edits, clips, Shorts for Eps 9–10.'},
+     {cls:'setup',t:'Send personal thank-you to Block 3 guests. Block 3 editor briefs built from clip timestamp docs.'},
+     {cls:'setup',t:'Block 4 outreach: follow up, confirm 2 guests for Eps 11–12. Topics shortlisted.'},
+   ],
+   kpis:[{v:'2/2',l:'Block 3 eps shot'},{v:'Block 4',l:'Guests shortlisted'}],
+   gate:null
+  },
+  {w:'W12',type:'ep',dates:'May 18',title:'Ep 4 Live — Sivi AI + Mid-Season Gate',type2:'ph2',
+   tags:[{cls:'b3',label:'Publish'},{cls:'b5',label:'Mid-Season Gate'},{cls:'b2',label:'Edit Block 3'}],
+   left:[
+     {cls:'b3',t:'Ep 4 live. Design and AI creative communities targeted on LinkedIn and X.'},
+     {cls:'b4',t:'Substack Ep 4 companion 2hrs after YouTube. Episode Kit sent to both Sona and Ram 48hrs prior.'},
+     {cls:'gv',t:'MID-SEASON GATE: Four episodes live. Full metrics review in Metrics tab — avg % viewed, subscribers, watch time across all four. Best pillar? Weakest episode? This data informs Block 4 guest selection — now, not later.'},
+   ],right:[
+     {cls:'b2',t:'Block 3 post-production continues — edits, clips, Shorts for Eps 9–10.'},
+     {cls:'setup',t:'Block 4 story harvest calls — extract specific moments for Eps 11–12 before the shoot. Topics locked.'},
+   ],
+   kpis:[{v:'4-ep',l:'Mid-season gate'},{v:'Eps 9–10',l:'Edits in progress'}],
+   gate:{text:'Mid-Season Gate: Avg % viewed, subscriber totals, and watch time across all four episodes. Identify the best-performing pillar and the weakest episode. Block 4 guest selection confirmed or revised based on what the data says — not what you assumed going in.'}
+  },
+  {w:'W13',type:'ph2',dates:'May 25',title:'Block 3 Post-Production Locked + Block 4 Story Harvest',
+   tags:[{cls:'b2',label:'Lock Block 3'},{cls:'setup',label:'Block 4 Harvest'}],
+   left:[
+     {cls:'b2',t:'Block 3 edits fully locked — Eps 9–10 complete: full episodes, clips, Shorts, Substack posts, Episode Kits ready.'},
+     {cls:'b4',t:'Continue Ep 4 amplification — second LinkedIn clip, community engagement, replies.'},
+   ],right:[
+     {cls:'setup',t:'Block 4 story harvest calls (if not complete in W12) — extract key moments for Eps 11–12 before shoot day.'},
+     {cls:'setup',t:'Block 4 guests confirmed — recording slots booked for W14–W15. Episode Kits for Ep 5 finalised.'},
+   ],
+   kpis:[{v:'Eps 9–10',l:'Fully produced'},{v:'Block 4',l:'Guests + topics locked'}],
+   gate:{text:'Gate: Eps 9–10 fully produced and Episode Kits ready. Block 4 story harvest complete before shoot begins.'}
+  },
+  {w:'W14',type:'ep',dates:'Jun 1',title:'Ep 5 Live — Chand Deshwal + Shoot Block 4 Begins',type2:'shoot',
+   tags:[{cls:'b3',label:'Publish'},{cls:'b4',label:'Amplify'},{cls:'b1',label:'Shoot Block 4'}],
+   left:[
+     {cls:'b3',t:'Ep 5 live. CTO, VP Engineering, and Head of Cloud communities targeted on LinkedIn.'},
+     {cls:'b4',t:'Substack Ep 5 companion 2hrs after YouTube. Shorts staggered. Episode Kit sent to Chand 48hrs prior.'},
+     {cls:'gv',t:'Log Ep 5 metrics at 72hrs. Five episodes in — is your subscriber growth rate accelerating or plateauing?'},
+   ],right:[
+     {cls:'b1',t:'Shoot Block 4 — Record Ep 11. Flag 3–5 clip timestamps immediately after.'},
+     {cls:'setup',t:'Confirm Ep 6 Episode Kits ready — tailored separately for all three Tap Invest co-founders.'},
+   ],
+   kpis:[{v:'Ep 11',l:'Shot this week'},{v:'5-ep',l:'Growth rate check'}],
+   gate:null
+  },
+  {w:'W15',type:'shoot',dates:'Jun 8',title:'Shoot Block 4 Ep 12 + Block 4 Post-Production Begins',type2:'ph2',
+   tags:[{cls:'b1',label:'Record'},{cls:'b2',label:'Edit Block 4'}],
+   left:[
+     {cls:'b1',t:'Record Ep 12 — complete Shoot Block 4. Flag clip timestamps immediately after.'},
+     {cls:'b1',t:'Technical review of Eps 11–12 raw recordings. Approve both files before post-production begins.'},
+     {cls:'b4',t:'Continue Ep 5 amplification — second LinkedIn clip, community engagement, replies.'},
+   ],right:[
+     {cls:'b2',t:'Block 4 post-production begins — full episode edits, clips, Shorts for Eps 11–12.'},
+     {cls:'setup',t:'Send personal thank-you to Block 4 guests. Editor briefs from clip timestamp docs.'},
+     {cls:'setup',t:'Ep 6 Episode Kits sent to all three Tap Invest co-founders — each tailored to their individual angle.'},
+   ],
+   kpis:[{v:'2/2',l:'Block 4 eps shot'},{v:'Eps 11–12',l:'Post-prod begun'}],
+   gate:null
+  },
+  {w:'W16',type:'ep',dates:'Jun 15',title:'Ep 6 Live — Tap Invest + Phase 1 Final Gate',type2:'ph2',
+   tags:[{cls:'b3',label:'Publish'},{cls:'b5',label:'Final Gate'},{cls:'b2',label:'Edit Block 4'}],
+   left:[
+     {cls:'b3',t:'Ep 6 live. LP and investor community targeted — frame the LinkedIn post around the capital insight, not the product.'},
+     {cls:'b4',t:'Substack Ep 6 companion 2hrs after YouTube. Shorts staggered. Three separate guest posts from three Tap Invest co-founders.'},
+     {cls:'gv',t:'PHASE 1 FINAL GATE: Complete Metrics tab for all 6 Phase 1 episodes — avg % viewed, total subscriber growth, watch time, top pillar, weakest episode, top traffic source. Phase 2 publication plan confirmed or revised.'},
+   ],right:[
+     {cls:'b2',t:'Block 4 post-production continues — full edits, clips, Shorts, Substack posts, Episode Kits for Eps 11–12.'},
+     {cls:'setup',t:'Phase 2 publication calendar confirmed. Episodes 7–12 scheduled based on what Phase 1 data shows.'},
+   ],
+   kpis:[{v:'Phase 1',l:'Full scorecard'},{v:'Phase 2',l:'Pub plan locked'}],
+   gate:{text:'Phase 1 Final Gate: Every metric logged. Every episode analysed. Phase 2 publication cadence, any format changes, and any pillar adjustments confirmed before Ep 7 goes live.'}
+  },
+];
+
+const dailyData=[
+// W1
+{w:'W1',day:'Mon',activity:'Send topic shortlist to all 6 Phase 1 guests. 3 options each. Request preferred topic + recording slot (W2 or W3).',type:'Setup',bclass:'bbs',target:'6/6 briefs sent. Tracking replies.'},
+{w:'W1',day:'Tue',activity:'Confirm studio setup — LED backdrop, audio rig, lighting tested. Book any missing equipment.',type:'Setup',bclass:'bbs',target:'Studio confirmed ready for W2 shoot.'},
+{w:'W1',day:'Wed',activity:'Story harvest calls: Dr. Satish + Ishita. Extract the specific moment, the number, the turn — not the overview.',type:'Setup',bclass:'bbs',target:'2 harvest calls done. Key moments documented.'},
+{w:'W1',day:'Thu',activity:'Story harvest calls: Dinesh + Sivi AI. Begin Block 2 (Eps 7–8) outreach — shortlist 4+ candidates, send first contact.',type:'Setup',bclass:'bbs',target:'4 harvest calls done. Block 2 outreach initiated.'},
+{w:'W1',day:'Fri',activity:'Story harvest calls: Chand + Tap Invest. Lock visual identity — thumbnail template, episode card, lower thirds.',type:'Setup',bclass:'bbs',target:'6/6 harvest calls done. Visual identity signed off.'},
+// W2
+{w:'W2',day:'Mon',activity:'SHOOT DAY 1: Record Ep 1 — Dr. Satish (B-Side). Flag 3–5 clip timestamps immediately after.',type:'Record',bclass:'bb1',target:'Ep 1 recorded + technically clean. Clip timestamps logged.'},
+{w:'W2',day:'Tue',activity:'SHOOT DAY 2: Record Ep 2 — Ishita (B-Side/Gospel). Flag clips. Send thank-you to Dr. Satish today.',type:'Record',bclass:'bb1',target:'Ep 2 recorded + clean. Thank-you sent.'},
+{w:'W2',day:'Wed',activity:'SHOOT DAY 3: Record Ep 3 — Dinesh (Challenge the Gospel). Flag clips. Send thank-you to Ishita.',type:'Record',bclass:'bb1',target:'Ep 3 recorded + clean. 3/6 in the can.'},
+{w:'W2',day:'Thu',activity:'Technical review of Eps 1–3 raw recordings. Flag any reshoot sections before W3.',type:'Record',bclass:'bb1',target:'Eps 1–3 approved or reshoot flagged.'},
+{w:'W2',day:'Fri',activity:'Block 2 outreach follow-up — shortlist to 2 confirmed Block 2 guests. Topics agreed or narrowed to 2 options.',type:'Setup',bclass:'bbs',target:'Block 2 guests shortlisted.'},
+// W3
+{w:'W3',day:'Mon',activity:'SHOOT DAY 4: Record Ep 4 — Sivi AI (Challenge the Gospel). Flag 3–5 clip timestamps immediately after.',type:'Record',bclass:'bb1',target:'Ep 4 recorded + technically clean.'},
+{w:'W3',day:'Tue',activity:'SHOOT DAY 5: Record Ep 5 — Chand Deshwal (Sector Zero). Flag clips. Send thank-you to Sivi AI.',type:'Record',bclass:'bb1',target:'Ep 5 recorded + clean.'},
+{w:'W3',day:'Wed',activity:'SHOOT DAY 6: Record Ep 6 — Tap Invest (Fund Perspective). Flag clips. All 6 Phase 1 episodes in the can.',type:'Record',bclass:'bb1',target:'Ep 6 recorded. 6/6 done.'},
+{w:'W3',day:'Thu',activity:'BUFFER DAY: Reshoot any flagged sections from W2 or W3. Final technical sign-off on all 6 raw files.',type:'Record',bclass:'bb1',target:'All 6 Phase 1 eps technically approved. 30+ clip timestamps total.'},
+{w:'W3',day:'Fri',activity:'Block 2 story harvest calls — topics confirmed, key moments extracted for Eps 7–8. Recording slots booked for W6–W7.',type:'Setup',bclass:'bbs',target:'Block 2 guests + topics confirmed. Story harvest done.'},
+// W4
+{w:'W4',day:'Mon',activity:'Post-production begins. Cut teaser first — 60–90s, full visual identity. Publish across LinkedIn, Instagram, X.',type:'Amplify',bclass:'bb4',target:'Teaser live across all channels by EOD.'},
+{w:'W4',day:'Tue–Wed',activity:'Full episode edits — all 6 underway using clip timestamp documents as editor briefs.',type:'Edit',bclass:'bb2',target:'Eps 1–6 rough cuts in progress.'},
+{w:'W4',day:'Thu',activity:'Begin LinkedIn clips (60–90s, subtitles) for Eps 1–2. Draft Substack companion posts for Eps 1–3.',type:'Edit',bclass:'bb2',target:'Eps 1–2 clips cut. 3 Substack posts drafted.'},
+{w:'W4',day:'Fri',activity:'Begin compiling Episode Kits for Eps 1–3: guest clip, LinkedIn post, pull quote graphic.',type:'Setup',bclass:'bbs',target:'3 Episode Kits in progress.'},
+// W5
+{w:'W5',day:'Mon',activity:'All 6 episode edits reviewed and locked. No changes after today.',type:'Edit',bclass:'bb2',target:'6/6 edits approved and locked.'},
+{w:'W5',day:'Tue',activity:'All LinkedIn clips and Shorts/Reels (2 per episode, hook-first, subtitles) finalised — 18 clips total.',type:'Edit',bclass:'bb2',target:'18 clips locked and ready to schedule.'},
+{w:'W5',day:'Wed',activity:'Trailer produced, reviewed, approved. Uses best moments across all 6 episodes.',type:'Edit',bclass:'bb2',target:'Trailer approved.'},
+{w:'W5',day:'Thu',activity:'TRAILER LIVE across all channels simultaneously. Countdown to Ep 1 (Apr 6) begins. YouTube Premiere for Ep 1 set.',type:'Amplify',bclass:'bb4',target:'Trailer live. YouTube Premiere set. Countdown posted.'},
+{w:'W5',day:'Fri',activity:'All 6 Episode Kits completed. All 6 Substack posts queued. All social pre-scheduled for Ep 1 publish day.',type:'Setup',bclass:'bbs',target:'6 Episode Kits done. All distribution pre-scheduled.'},
+// W6
+{w:'W6',day:'Mon',activity:'PUBLISH EP 1 — Dr. Satish / AiSteth. YouTube Premiere fires. LinkedIn clip simultaneously. Reply to every comment within 3 hours.',type:'Publish',bclass:'bb3',target:'Ep 1 live. Guest posts Episode Kit on LinkedIn.'},
+{w:'W6',day:'Tue',activity:'Substack Ep 1 companion live. Ep 1 Short 1 published. Record Ep 7 (Block 2 Shoot Day 1). Flag clip timestamps.',type:'Record',bclass:'bb1',target:'Substack live. Short 1 up. Ep 7 recorded + clean.'},
+{w:'W6',day:'Wed',activity:'Ep 1 Short 2 published. Engage with comments, reply to every substantive one.',type:'Amplify',bclass:'bb4',target:'Short 2 up. All comments replied to.'},
+{w:'W6',day:'Thu',activity:'LOG EP 1 METRICS at 72hrs in Metrics tab: views, avg % viewed, CTR, impressions, watch time, subs, comments.',type:'Review',bclass:'bb5',target:'Ep 1 baseline fully logged in Metrics tab.'},
+// W7
+{w:'W7',day:'Mon',activity:'Record Ep 8 — complete Block 2. Flag 3–5 clip timestamps immediately after.',type:'Record',bclass:'bb1',target:'Ep 8 recorded + technically clean.'},
+{w:'W7',day:'Tue',activity:'Technical review Eps 7–8. Approve both files before post-production begins.',type:'Record',bclass:'bb1',target:'Eps 7–8 technically approved.'},
+{w:'W7',day:'Wed',activity:'Block 3 (Eps 9–10) outreach begins — shortlist candidates, send first contact. At least one sector not yet covered in Phase 1.',type:'Setup',bclass:'bbs',target:'Block 3 outreach initiated.'},
+{w:'W7',day:'Thu',activity:'Ep 1 7-day metrics logged in Metrics tab. Begin editor briefs for Eps 7–8 from clip timestamp docs.',type:'Review',bclass:'bb5',target:'Ep 1 7-day metrics logged. Eps 7–8 editor briefs started.'},
+// W8
+{w:'W8',day:'Mon',activity:'PUBLISH EP 2 — Ishita Sawant / Meolaa. LinkedIn clip drops simultaneously. Episode Kit sent 48hrs prior.',type:'Publish',bclass:'bb3',target:'Ep 2 live. Guest posts Episode Kit.'},
+{w:'W8',day:'Tue',activity:'Substack Ep 2 companion live. Ep 2 Short 1 published. Block 2 post-production in full swing — full edits, clips, Shorts for Eps 7–8.',type:'Edit',bclass:'bb2',target:'Substack live. Short 1 up. Block 2 edits progressing.'},
+{w:'W8',day:'Wed',activity:'Ep 2 Short 2 published. Engage with all comments. Block 3 outreach follow-up.',type:'Amplify',bclass:'bb4',target:'Short 2 up. Block 3 guests shortlisted.'},
+{w:'W8',day:'Thu',activity:'LOG EP 2 METRICS at 72hrs. Compare to Ep 1 baseline. Pillar signal? Format signal? Log in Metrics tab.',type:'Review',bclass:'bb5',target:'Ep 2 metrics logged. Comparison documented.'},
+// W9
+{w:'W9',day:'Tue',activity:'Block 2 edits fully locked — Eps 7–8 complete: edits, clips, Shorts, Substack posts, Episode Kits all done.',type:'Edit',bclass:'bb2',target:'Eps 7–8 fully produced.'},
+{w:'W9',day:'Wed',activity:'Block 3 guests confirmed — topics agreed, recording slots booked for W10–W11.',type:'Setup',bclass:'bbs',target:'Block 3 guest line-up and topics locked.'},
+{w:'W9',day:'Thu',activity:'Block 3 story harvest calls — extract key moments for Eps 9–10 before the shoot. Editor briefs drafted.',type:'Setup',bclass:'bbs',target:'Block 3 story harvest complete. Editor briefs ready.'},
+{w:'W9',day:'Fri',activity:'Ep 2 7-day metrics logged in Metrics tab.',type:'Review',bclass:'bb5',target:'Ep 2 7-day metrics logged.'},
+// W10
+{w:'W10',day:'Mon',activity:'PUBLISH EP 3 — Dinesh Arora / Finnulate. BFSI and compliance communities targeted in LinkedIn + X distribution.',type:'Publish',bclass:'bb3',target:'Ep 3 live. Guest posts Episode Kit.'},
+{w:'W10',day:'Tue',activity:'Substack Ep 3 companion live. Ep 3 Short 1 published. SHOOT Block 3 Day 1 — Record Ep 9. Flag clip timestamps.',type:'Record',bclass:'bb1',target:'Substack + Short live. Ep 9 recorded + clean.'},
+{w:'W10',day:'Wed',activity:'Ep 3 Short 2 published. Block 4 outreach begins — shortlist candidates, send first contact. Use Phase 1 data to inform sector/pillar choices.',type:'Setup',bclass:'bbs',target:'Short 2 up. Block 4 outreach initiated.'},
+{w:'W10',day:'Thu',activity:'LOG EP 3 METRICS at 72hrs. Three episodes live — which pillar leads? Which guest drove most subscriber conversions?',type:'Review',bclass:'bb5',target:'Ep 3 metrics logged. 3-episode pillar ranking visible.'},
+// W11
+{w:'W11',day:'Mon',activity:'Record Ep 10 — complete Block 3. Flag 3–5 clip timestamps immediately after.',type:'Record',bclass:'bb1',target:'Ep 10 recorded + technically clean.'},
+{w:'W11',day:'Tue',activity:'Technical review Eps 9–10. Approve both files. Begin Block 3 post-production — edits, clips, Shorts.',type:'Edit',bclass:'bb2',target:'Eps 9–10 technically approved. Post-prod begun.'},
+{w:'W11',day:'Wed',activity:'Block 4 outreach follow-up — shortlist to 2 confirmed Block 4 guests.',type:'Setup',bclass:'bbs',target:'Block 4 guests shortlisted.'},
+{w:'W11',day:'Thu',activity:'Ep 3 7-day metrics logged. Editor briefs for Eps 9–10 from clip timestamp docs.',type:'Review',bclass:'bb5',target:'Ep 3 7-day logged. Eps 9–10 editor briefs ready.'},
+// W12
+{w:'W12',day:'Mon',activity:'PUBLISH EP 4 — Sivi AI. Design and AI creative communities targeted. Episode Kit sent to both Sona and Ram 48hrs prior.',type:'Publish',bclass:'bb3',target:'Ep 4 live. Both Sona and Ram post Episode Kit.'},
+{w:'W12',day:'Tue',activity:'Substack Ep 4 companion live. Ep 4 Short 1 published. Block 3 post-production continues.',type:'Edit',bclass:'bb2',target:'Substack + Short live. Block 3 edits progressing.'},
+{w:'W12',day:'Wed',activity:'Ep 4 Short 2 published. Block 4 story harvest calls — topics locked, key moments extracted for Eps 11–12.',type:'Setup',bclass:'bbs',target:'Short 2 up. Block 4 story harvest done.'},
+{w:'W12',day:'Thu',activity:'MID-SEASON GATE: LOG EP 4 METRICS at 72hrs. Full review — avg % viewed across all 4, subs, watch time, best pillar, weakest episode. Update Metrics tab.',type:'Review',bclass:'bb5',target:'Full mid-season scorecard in Metrics tab. Block 4 guest list confirmed or adjusted.'},
+// W13
+{w:'W13',day:'Mon',activity:'Block 3 edits fully locked — Eps 9–10 complete: edits, clips, Shorts, Substack posts, Episode Kits all done.',type:'Edit',bclass:'bb2',target:'Eps 9–10 fully produced.'},
+{w:'W13',day:'Tue',activity:'Block 4 guests confirmed — topics agreed, recording slots booked for W14–W15.',type:'Setup',bclass:'bbs',target:'Block 4 guest line-up and topics locked.'},
+{w:'W13',day:'Thu',activity:'Ep 4 7-day metrics logged in Metrics tab.',type:'Review',bclass:'bb5',target:'Ep 4 7-day metrics logged.'},
+// W14
+{w:'W14',day:'Mon',activity:'PUBLISH EP 5 — Chand Deshwal / CloudVerse AI. CTO, VP Engineering, Head of Cloud communities targeted.',type:'Publish',bclass:'bb3',target:'Ep 5 live. Guest posts Episode Kit.'},
+{w:'W14',day:'Tue',activity:'Substack Ep 5 companion live. Ep 5 Short 1 published. SHOOT Block 4 Day 1 — Record Ep 11. Flag clip timestamps.',type:'Record',bclass:'bb1',target:'Substack + Short live. Ep 11 recorded + clean.'},
+{w:'W14',day:'Wed',activity:'Ep 5 Short 2 published. Engage with all comments.',type:'Amplify',bclass:'bb4',target:'Short 2 up. All comments replied to.'},
+{w:'W14',day:'Thu',activity:'LOG EP 5 METRICS at 72hrs. Five episodes in — subscriber growth accelerating or plateauing?',type:'Review',bclass:'bb5',target:'Ep 5 metrics logged. Growth rate assessed.'},
+// W15
+{w:'W15',day:'Mon',activity:'Record Ep 12 — complete Block 4. Flag 3–5 clip timestamps immediately after.',type:'Record',bclass:'bb1',target:'Ep 12 recorded + technically clean.'},
+{w:'W15',day:'Tue',activity:'Technical review Eps 11–12. Approve both files. Block 4 post-production begins — edits, clips, Shorts.',type:'Edit',bclass:'bb2',target:'Eps 11–12 technically approved. Post-prod begun.'},
+{w:'W15',day:'Wed',activity:'Send Ep 6 Episode Kits to all three Tap Invest co-founders — each tailored to their individual angle and audience.',type:'Setup',bclass:'bbs',target:'3 tailored Ep 6 Episode Kits sent.'},
+{w:'W15',day:'Thu',activity:'Ep 5 7-day metrics logged in Metrics tab. Editor briefs for Eps 11–12 from clip timestamp docs.',type:'Review',bclass:'bb5',target:'Ep 5 7-day logged. Eps 11–12 editor briefs ready.'},
+// W16
+{w:'W16',day:'Mon',activity:'PUBLISH EP 6 — Tap Invest. LP and investor community targeted. Frame LinkedIn around capital insight, not the product.',type:'Publish',bclass:'bb3',target:'Ep 6 live. All 3 co-founders post Episode Kit separately.'},
+{w:'W16',day:'Tue',activity:'Substack Ep 6 companion live. Ep 6 Short 1 published. Block 4 post-production continues.',type:'Edit',bclass:'bb2',target:'Substack + Short live. Block 4 edits progressing.'},
+{w:'W16',day:'Wed',activity:'Ep 6 Short 2 published. Block 4 edits fully locked — Eps 11–12 complete.',type:'Edit',bclass:'bb2',target:'Short 2 up. Eps 11–12 fully produced.'},
+{w:'W16',day:'Thu',activity:'PHASE 1 FINAL GATE: LOG EP 6 METRICS at 72hrs. Complete Metrics tab scorecard — all 6 episodes. Avg % viewed, total subs, watch time, best pillar, weakest episode, top traffic source. Phase 2 publication plan confirmed.',type:'Review',bclass:'bb5',target:'Full Phase 1 scorecard. Phase 2 plan locked.'},
+];
+
+const typeColors={Setup:'bbs',Record:'bb1',Edit:'bb2',Publish:'bb3',Amplify:'bb4',Review:'bb5'};
+const statuses=['todo','doing','done','skip'];
+const statusLabels={todo:'TODO',doing:'IN PROGRESS',done:'DONE',skip:'SKIP'};
+
+function buildWeeks(){
+  const c=document.getElementById('weekCards');
+  weekData.forEach(w=>{
+    const card=document.createElement('div');
+    card.className='week-card';
+    card.dataset.type=w.type;
+    if(w.type2)card.dataset.type2=w.type2;
+    const tags=w.tags.map(t=>`<span class="wc-tag ${t.cls}">${t.label}</span>`).join('');
+    const left=w.left.map(t=>`<div class="wc-task"><div class="wc-task-dot ${t.cls}"></div><div>${t.t}</div></div>`).join('');
+    const right=w.right.map(t=>`<div class="wc-task"><div class="wc-task-dot ${t.cls}"></div><div>${t.t}</div></div>`).join('');
+    const kpis=w.kpis.map(k=>`<div class="wc-kpi"><span class="wc-kpi-val">${k.v}</span><span class="wc-kpi-label">${k.l}</span></div>`).join('');
+    const gate=w.gate?`<div class="wc-gate"><strong>Gate Check</strong>${w.gate.text}</div>`:'';
+    card.innerHTML=`<div class="wc-header" onclick="toggleWeek(this.parentElement)">
+      <div class="wc-num"><span>Week</span>${w.w}</div>
+      <div class="wc-info">
+        <div class="wc-title">${w.title}</div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <span style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted)">${w.dates}</span>
+          <div class="wc-tags">${tags}</div>
+        </div>
+      </div>
+      <div class="wc-chevron">▼</div>
+    </div>
+    <div class="wc-body">
+      <div class="wc-grid">
+        <div><div class="wc-col-label">Primary Actions</div>${left}</div>
+        <div><div class="wc-col-label">Parallel / Supporting</div>${right}</div>
+      </div>
+      <div class="wc-kpi-row">${kpis}</div>
+      ${gate}
+    </div>`;
+    c.appendChild(card);
+  });
+}
+
+function buildTracker(){
+  const tbody=document.getElementById('trackerBody');
+  dailyData.forEach((row,i)=>{
+    const tr=document.createElement('tr');
+    tr.dataset.week=row.w;
+    const bclass=typeColors[row.type]||'bbs';
+    tr.innerHTML=`<td style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);white-space:nowrap"><strong style="color:var(--text)">${row.w}</strong> · ${row.day}</td>
+      <td class="content-cell">${row.activity}</td>
+      <td><span class="bucket-badge ${bclass}"></span><span style="font-size:11px">${row.type}</span></td>
+      <td class="metric-cell">${row.target}</td>
+      <td><input style="background:transparent;border:1px solid var(--border);color:var(--text);padding:4px 8px;font-family:'JetBrains Mono',monospace;font-size:11px;width:110px" placeholder="—" data-idx="${i}" oninput="saveActual(this)"></td>
+      <td><span class="status-pill s-todo" data-idx="${i}" onclick="cycleStatus(this)">TODO</span></td>`;
+    tbody.appendChild(tr);
+  });
+  loadState();
+}
+
+function buildMetrics(){
+  const eps=[
+    {num:'01',name:'Dr. Satish / AiSteth',date:'Apr 6'},
+    {num:'02',name:'Ishita Sawant / Meolaa',date:'Apr 20'},
+    {num:'03',name:'Dinesh Arora / Finnulate',date:'May 4'},
+    {num:'04',name:'Sivi AI',date:'May 18'},
+    {num:'05',name:'Chand Deshwal / CloudVerse',date:'Jun 1'},
+    {num:'06',name:'Tap Invest',date:'Jun 15'},
+  ];
+  const fields=['views72','views7','avgpct','avgdur','impr','ctr','watchtime','subs','comments','likes','traffic'];
+  const tbody=document.getElementById('metricsBody');
+  const btr=document.createElement('tr');
+  btr.className='benchmark-row';
+  btr.innerHTML=`<td class="ep-cell">Target / Benchmark</td><td>—</td><td>—</td><td>≥40%</td><td>Watch graph</td><td>—</td><td>4–10%</td><td>↑ each ep</td><td>↑ each ep</td><td>5+</td><td>3–5% of views</td><td>External→Organic</td>`;
+  tbody.appendChild(btr);
+  const saved=JSON.parse(sessionStorage.getItem('ctsqMetrics')||'{}');
+  eps.forEach((ep,i)=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td class="ep-cell"><span class="epnum">EP ${ep.num} · ${ep.date}</span>${ep.name}</td>
+      ${fields.map(f=>`<td><input class="m-input" placeholder="—" data-ep="${i}" data-field="${f}" value="${(saved[i]&&saved[i][f])||''}" oninput="saveMetric(this)"></td>`).join('')}`;
+    tbody.appendChild(tr);
+    const tr7=document.createElement('tr');
+    tr7.className='row7d';
+    tr7.innerHTML=`<td class="ep-cell">↳ at 7 days</td>${fields.map(f=>`<td><input class="m-input" placeholder="—" data-ep="${i}" data-field="${f}_7d" value="${(saved[i]&&saved[i][f+'_7d'])||''}" oninput="saveMetric(this)" style="opacity:0.65"></td>`).join('')}`;
+    tbody.appendChild(tr7);
+  });
+}
+
+function saveMetric(input){
+  const ep=parseInt(input.dataset.ep),field=input.dataset.field;
+  const s=JSON.parse(sessionStorage.getItem('ctsqMetrics')||'{}');
+  if(!s[ep])s[ep]={};
+  s[ep][field]=input.value;
+  sessionStorage.setItem('ctsqMetrics',JSON.stringify(s));
+}
+function filterTracker(week,btn){
+  document.querySelectorAll('.tf-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('#trackerBody tr').forEach(tr=>{ tr.style.display=(week==='all'||tr.dataset.week===week)?'':'none'; });
+}
+function cycleStatus(el){
+  const idx=parseInt(el.dataset.idx);
+  const cur=statuses.indexOf(el.dataset.status||'todo');
+  const next=statuses[(cur+1)%4];
+  el.dataset.status=next;
+  el.className='status-pill s-'+next;
+  el.textContent=statusLabels[next];
+  saveState();updateStats();
+}
+function saveActual(input){
+  const s=JSON.parse(sessionStorage.getItem('ctsqTracker')||'{}');
+  if(!s.actuals)s.actuals={};
+  s.actuals[parseInt(input.dataset.idx)]=input.value;
+  sessionStorage.setItem('ctsqTracker',JSON.stringify(s));
+}
+function saveState(){
+  const pills=document.querySelectorAll('.status-pill[data-idx]');
+  const m={};
+  pills.forEach(p=>{m[p.dataset.idx]=p.dataset.status||'todo';});
+  const s=JSON.parse(sessionStorage.getItem('ctsqTracker')||'{}');
+  s.statuses=m;
+  sessionStorage.setItem('ctsqTracker',JSON.stringify(s));
+}
+function loadState(){
+  try{
+    const s=JSON.parse(sessionStorage.getItem('ctsqTracker')||'{}');
+    if(s.statuses)Object.entries(s.statuses).forEach(([idx,status])=>{
+      const el=document.querySelector(`.status-pill[data-idx="${idx}"]`);
+      if(el){el.dataset.status=status;el.className='status-pill s-'+status;el.textContent=statusLabels[status];}
+    });
+    if(s.actuals)Object.entries(s.actuals).forEach(([idx,val])=>{
+      const input=document.querySelector(`input[data-idx="${idx}"]`);
+      if(input)input.value=val;
+    });
+  }catch(e){}
+  updateStats();
+}
+function updateStats(){
+  const pills=document.querySelectorAll('.status-pill[data-idx]');
+  let done=0,eps=0,shoots=0,amplified=0;
+  pills.forEach(p=>{
+    if((p.dataset.status||'todo')==='done'){
+      done++;
+      const row=dailyData[parseInt(p.dataset.idx)];
+      if(row){
+        if(row.type==='Publish')eps++;
+        if(row.type==='Record')shoots++;
+        if(row.type==='Amplify')amplified++;
+      }
+    }
+  });
+  document.getElementById('stat-done').textContent=done;
+  document.getElementById('stat-eps').textContent=eps;
+  document.getElementById('stat-shoots').textContent=shoots;
+  document.getElementById('stat-amplified').textContent=amplified;
+}
+
+buildWeeks();buildTracker();buildMetrics();
+</script>
+</body>
+</html>
